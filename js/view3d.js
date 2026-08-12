@@ -26,34 +26,30 @@ export function mount3d(host, ectx) {
   render3d();
 }
 
-/* ---- centro/escala del modelo en metros ---- */
+/* ---- centro/escala del modelo en metros (bucles, sin spread) ---- */
 function center() {
   const f = factor();
-  let b = M.dxf ? M.dxf.bounds : null;
-  const xs = [], ys = [], zs = [0];
-  for (const p of M.pipes) { xs.push(p.x1, p.x2); ys.push(p.y1, p.y2); zs.push(p.z, p.z2); }
-  for (const d of M.devices) { xs.push(d.x); ys.push(d.y); zs.push(d.z); }
-  let minx, maxx, miny, maxy;
+  const b = M.dxf ? M.dxf.bounds : null;
+  let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity, maxZ = 3;
   if (b) { minx = b.minx; maxx = b.maxx; miny = b.miny; maxy = b.maxy; }
-  if (xs.length) {
-    minx = Math.min(minx ?? Infinity, ...xs); maxx = Math.max(maxx ?? -Infinity, ...xs);
-    miny = Math.min(miny ?? Infinity, ...ys); maxy = Math.max(maxy ?? -Infinity, ...ys);
-  }
-  if (minx == null || !Number.isFinite(minx)) { minx = 0; maxx = 1000; miny = 0; maxy = 700; }
+  const grow = (x, y) => { if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y; };
+  for (const p of M.pipes) { grow(p.x1, p.y1); grow(p.x2, p.y2); if (p.z > maxZ) maxZ = p.z; if (p.z2 > maxZ) maxZ = p.z2; }
+  for (const d of M.devices) { grow(d.x, d.y); if (d.z > maxZ) maxZ = d.z; }
+  for (const l of M.levels) if (l.elev > maxZ) maxZ = l.elev;
+  if (!Number.isFinite(minx)) { minx = 0; maxx = 1000; miny = 0; maxy = 700; }
   const cx = (minx + maxx) / 2 * f, cy = (miny + maxy) / 2 * f;
   const rad = 0.5 * Math.hypot((maxx - minx) * f, (maxy - miny) * f) + 1;
-  const maxZ = Math.max(...M.levels.map(l => l.elev), ...zs, 3);
   return { cx, cy, rad, maxZ, bounds: { minx, maxx, miny, maxy } };
 }
 
 function frameModel() {
-  const c = center();
+  const c = center(); st._c = c;
   st.cam = { az: -0.9, el: 0.5, dist: c.rad * 2.4 + 4, tx: 0, ty: 0, tz: c.maxZ * 0.4 };
 }
 
-/* punto mundo (unidades DXF, z metros) -> metros centrado */
+/* punto mundo (unidades DXF, z metros) -> metros centrado. Usa el centro cacheado. */
 function P(xu, yu, zm) {
-  const f = factor(), c = center();
+  const f = factor(), c = st._c || (st._c = center());
   return [xu * f - c.cx - st.cam.tx, yu * f - c.cy - st.cam.ty, zm - st.cam.tz];
 }
 
@@ -76,18 +72,23 @@ function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
 function norm(a) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
 
+export function setTheme3d(t) { if (st) { st.ectx.theme = t; render3d(); } }
+function bg3() { return st.ectx.theme === 'light' ? 'radial-gradient(900px 600px at 60% 20%,#f4f7fb 0%,#e6ebf2 60%)' : 'radial-gradient(900px 600px at 60% 20%,#12202e 0%,#0b0f16 60%)'; }
+
 export function render3d() {
   if (!st) return;
+  st.svg.style.background = bg3();
   const prims = [];
-  const c = center();
+  const c = center(); st._c = c;
   const f = factor();
 
   // rejillas de nivel
   const b = c.bounds;
   const nx = 6, ny = 6;
+  const lightBg = st.ectx.theme === 'light';
   for (const l of M.levels) {
     const active = l.id === st.ectx.activeLevelId;
-    const col = active ? '#2f4056' : '#1b2636';
+    const col = lightBg ? (active ? '#9fb3c8' : '#cdd7e3') : (active ? '#2f4056' : '#1b2636');
     for (let i = 0; i <= nx; i++) {
       const xu = b.minx + (b.maxx - b.minx) * i / nx;
       seg(prims, P(xu, b.miny, l.elev), P(xu, b.maxy, l.elev), col, 0.5, .5);
@@ -167,7 +168,8 @@ function shade(hex, z, c) {
   t = Math.max(0, Math.min(0.6, t));
   const k = 1 - t;
   const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), bl = parseInt(hex.slice(5, 7), 16);
-  const mix = (v) => Math.round(v * k + 11 * (1 - k));
+  const target = st.ectx.theme === 'light' ? 235 : 11;   // atenúa hacia el fondo
+  const mix = (v) => Math.round(v * k + target * (1 - k));
   return `rgb(${mix(r)},${mix(g)},${mix(bl)})`;
 }
 

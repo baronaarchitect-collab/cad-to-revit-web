@@ -16,8 +16,8 @@ import {
   SYSTEMS, PIPES, DEVICES, PALETTE_GROUPS, symbolMarkup, deviceName,
   pipeLabel, systemColor, UNIT_FACTOR,
 } from './catalog.js';
-import { mountPlan, renderPlan, planFit, rotateSelection } from './view2d.js';
-import { mount3d, render3d, reframe3d } from './view3d.js';
+import { mountPlan, renderPlan, planFit, rotateSelection, setPlanTheme, refreshDxf } from './view2d.js';
+import { mount3d, render3d, reframe3d, setTheme3d } from './view3d.js';
 import { renderPlanos } from './planos.js';
 import { toast, modal, confirmDialog } from './ui.js';
 
@@ -38,6 +38,7 @@ const ectx = {
   dxfLayers: cfg.layers,
   gridOff: false,
   dxfOff: false,
+  theme: 'dark',
   symScale: 1,
   onChange: () => { save(); refresh(); },
   onSel: () => buildInspector(),
@@ -142,7 +143,7 @@ function buildRail() {
   rail.querySelectorAll('[data-lyr]').forEach(cb => cb.addEventListener('change', () => {
     const name = dec(cb.dataset.lyr);
     if (cb.checked) cfg.layers.add(name); else cfg.layers.delete(name);
-    renderPlan();
+    refreshDxf();
   }));
   rail.querySelector('#c-units').addEventListener('change', e => { M.units = e.target.value; save(); computeSymScale(); refreshViews(); });
   rail.querySelector('#c-sys').addEventListener('change', e => {
@@ -187,10 +188,15 @@ function buildToolbar() {
     <span class="lvchip">Nivel activo: <b>${activeLevel().name}</b></span>
     <button class="btn sm" id="t-fit">Encuadrar</button>
     <button class="btn sm" id="t-grid">Grid</button>
+    <button class="btn sm" id="t-theme">${ectx.theme === 'dark' ? '☀ Fondo claro' : '🌙 Fondo oscuro'}</button>
     <button class="btn sm ghost" id="t-clear">Limpiar modelo</button>`;
   tb.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
   tb.querySelector('#t-fit').addEventListener('click', () => { if (viewMode === '2d') planFit(); else if (viewMode === '3d') reframe3d(); });
   tb.querySelector('#t-grid').addEventListener('click', () => { ectx.gridOff = !ectx.gridOff; renderPlan(); });
+  tb.querySelector('#t-theme').addEventListener('click', () => {
+    ectx.theme = ectx.theme === 'dark' ? 'light' : 'dark';
+    setPlanTheme(ectx.theme); setTheme3d(ectx.theme); buildToolbar();
+  });
   tb.querySelector('#t-clear').addEventListener('click', () => confirmDialog('Limpiar modelo', 'Elimina tubos, accesorios, dispositivos y grupos (mantiene el DXF y los niveles).', () => { clearModel(); ectx.sel.clear(); refresh(); }));
 }
 
@@ -274,7 +280,9 @@ function onDxfFile(e) {
       cfg.layers.clear();
       // preselecciona la capa con más geometría lineal como conveniencia
       if (parsed.layerList[0]) cfg.layers.add(parsed.layerList[0]);
-      buildRail(); refreshViews();
+      buildRail();
+      if (viewMode !== '2d') switchView('2d');
+      refreshDxf(); planFit(); buildToolbar();
       toast(`DXF cargado: ${parsed.segments.length} segmentos · ${parsed.inserts.length} bloques · ${parsed.layerList.length} capas.`);
     } catch (err) {
       toast('No se pudo leer el DXF: ' + err.message);
