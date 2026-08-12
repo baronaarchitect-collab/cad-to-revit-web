@@ -1,0 +1,171 @@
+/* ===========================================================
+   CAD → Modelo MEP · tema base (deriva de LifeCity ARQ, repo 74)
+   =========================================================== */
+:root{
+  --bg-0:#0a0d12; --bg-1:#11161e; --bg-2:#1a2230; --bg-3:#212c3d;
+  --line:#2a3548; --line-2:#37455d;
+  --text:#e6ecf5; --text-dim:#8b97aa; --text-faint:#5d6b7f;
+  --accent:#f4b942; --accent-2:#ff5252; --accent-3:#4dd0e1; --ok:#6bd96b; --viol:#9c6bff;
+  --mono:'JetBrains Mono','SF Mono','Menlo',monospace;
+  --display:'Space Grotesk','Inter',sans-serif;
+  --shadow:0 24px 60px rgba(0,0,0,.5);
+  --rail:236px; --insp:262px; --top:52px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg-0);color:var(--text);font-family:var(--mono);overflow:hidden}
+a{color:var(--accent-3);text-decoration:none}
+button{font-family:var(--mono);cursor:pointer}
+.hidden{display:none !important}
+.dim{color:var(--text-dim)} .sm{font-size:11px}
+
+/* ---- Top bar ---- */
+.topbar{display:flex;align-items:center;gap:14px;height:var(--top);padding:0 18px;
+  background:linear-gradient(180deg,var(--bg-1),#0c1017);border-bottom:1px solid var(--line);position:relative;z-index:50}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .mark{width:28px;height:28px;border:2px solid var(--accent);display:grid;place-items:center;color:var(--accent);font-weight:700;font-family:var(--display);transform:rotate(45deg)}
+.brand .mark span{transform:rotate(-45deg);font-size:11px}
+.brand h1{font-family:var(--display);font-size:15px;font-weight:700;letter-spacing:.4px}
+.brand h1 b{color:var(--accent)}
+.tagline{font-size:11px;color:var(--text-dim)}
+.spacer{flex:1}
+.userchip{display:flex;align-items:center;gap:8px;font-size:11px;background:var(--bg-2);border:1px solid var(--line);border-radius:20px;padding:5px 12px}
+.userchip .role{color:var(--accent);text-transform:uppercase;font-size:9px;letter-spacing:1px}
+
+/* ---- Botones base ---- */
+.btn{background:var(--bg-2);border:1px solid var(--line);color:var(--text);padding:7px 13px;border-radius:8px;font-size:12px;transition:.15s}
+.btn:hover{border-color:var(--line-2);background:var(--bg-3)}
+.btn.primary{background:var(--accent);color:#1a1305;border-color:var(--accent);font-weight:700}
+.btn.primary:hover{background:#ffc857}
+.btn.ghost{background:transparent}
+.btn.sm{padding:5px 10px;font-size:11px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* ---- Layout 3 columnas ---- */
+#cad-app{position:fixed;inset:var(--top) 0 0 0;display:grid;grid-template-columns:var(--rail) 1fr var(--insp)}
+.rail,.inspector{background:linear-gradient(180deg,var(--bg-1),#0c1017);overflow-y:auto;padding:12px}
+.rail{border-right:1px solid var(--line)} .inspector{border-left:1px solid var(--line)}
+.stage{display:flex;flex-direction:column;min-width:0}
+.stage-toolbar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--bg-1)}
+.stage-body{flex:1;position:relative;min-height:0}
+.canvas-host{position:absolute;inset:0;background:#0b0f16}
+.canvas-host.scroll{overflow:auto;background:var(--bg-0)}
+
+.rail-h{font-family:var(--display);font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--text-dim);margin:16px 2px 8px;display:flex;align-items:center;gap:6px}
+.rail-h:first-child{margin-top:2px}
+.rail-sub{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--text-faint);display:block;margin:8px 2px 6px}
+
+/* ---- Proceso ---- */
+.proc{display:flex;flex-direction:column;gap:6px}
+.pbtn{display:flex;align-items:center;gap:9px;text-align:left;background:var(--bg-2);border:1px solid var(--line);color:var(--text);padding:9px 11px;border-radius:9px;font-size:12px;transition:.14s}
+.pbtn:hover:not(:disabled){border-color:var(--accent);background:rgba(244,185,66,.08)}
+.pbtn b{width:18px;height:18px;flex-shrink:0;display:grid;place-items:center;background:var(--accent);color:#1a1305;border-radius:50%;font-size:11px;font-weight:700}
+.pbtn:disabled{opacity:.45;cursor:not-allowed}
+
+/* ---- Config ---- */
+.f{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.f label{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--text-dim)}
+.f input,.f select{background:var(--bg-0);border:1px solid var(--line);color:var(--text);padding:8px 9px;border-radius:7px;font-family:var(--mono);font-size:12px}
+.f input:focus,.f select:focus{outline:none;border-color:var(--accent)}
+.lyrs{max-height:180px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--bg-0)}
+.lyr{display:flex;align-items:center;gap:8px;padding:4px 4px;font-size:11px;cursor:pointer}
+.lyr input{accent-color:var(--accent)}
+.lyr-n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lyr-c{color:var(--text-faint);font-size:10px}
+
+/* ---- Niveles ---- */
+.ic{background:transparent;border:1px solid transparent;color:var(--text-dim);width:20px;height:20px;border-radius:5px;font-size:11px;padding:0}
+.ic:hover{border-color:var(--line-2);color:var(--text)}
+.ic.add{border:1px solid var(--line);color:var(--accent)}
+.levels{display:flex;flex-direction:column;gap:4px}
+.lv-row{display:flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg-1);cursor:pointer;font-size:12px}
+.lv-row.on{border-color:var(--accent-3);background:rgba(77,208,225,.08)}
+.lv-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lv-el{color:var(--text-dim);font-size:10px}
+
+/* ---- Paleta dispositivos ---- */
+.pal-title{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--text-faint);margin:10px 2px 5px}
+.ptool{display:flex;align-items:center;gap:9px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;margin-bottom:5px;font-size:12px;transition:.12s;background:var(--bg-1)}
+.ptool:hover{border-color:var(--line-2);background:var(--bg-2)}
+.ptool.on{border-color:var(--accent);background:rgba(244,185,66,.1)}
+.ptool svg{width:22px;height:22px;flex-shrink:0}
+
+/* ---- Toolbar de la vista ---- */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.segb{background:var(--bg-2);border:0;color:var(--text-dim);padding:7px 15px;font-size:12px;border-right:1px solid var(--line)}
+.segb:last-child{border-right:0}
+.segb.on{background:var(--accent);color:#1a1305;font-weight:700}
+.lvchip{font-size:11px;color:var(--text-dim);margin-right:4px}
+.lvchip b{color:var(--text)}
+
+/* ---- Canvas ---- */
+#plan-svg,#v3-svg{width:100%;height:100%;display:block;touch-action:none}
+#plan-svg{cursor:crosshair}
+#v3-svg{cursor:grab;background:radial-gradient(900px 600px at 60% 20%,#12202e 0%,#0b0f16 60%)}
+.ehint{position:absolute;bottom:12px;left:12px;font-size:11px;color:var(--text-dim);background:rgba(10,13,18,.82);padding:6px 11px;border-radius:8px;border:1px solid var(--line);pointer-events:none}
+.v3-axis{position:absolute;top:12px;right:12px;width:60px;height:60px;opacity:.9;pointer-events:none}
+
+/* ---- Inspector ---- */
+.sel-sum{display:flex;flex-wrap:wrap;gap:5px}
+.pill{display:inline-block;font-size:10px;padding:3px 9px;border-radius:20px;background:var(--bg-2);border:1px solid var(--line);color:var(--text-dim)}
+.ins-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.ins-actions .btn{flex:1}
+.groups{display:flex;flex-direction:column;gap:6px}
+.gr-row{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg-1);font-size:11px}
+.gr-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gr-lv{background:var(--bg-0);border:1px solid var(--line);color:var(--text);border-radius:6px;font-size:11px;padding:4px 6px;font-family:var(--mono)}
+.legend{display:flex;flex-direction:column;gap:6px;font-size:11px}
+.lg{display:flex;align-items:center;gap:8px}
+.sw{width:14px;height:4px;border-radius:2px;flex-shrink:0}
+.dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+
+/* ---- Tablas ---- */
+table.data{width:100%;border-collapse:collapse;font-size:12px}
+table.data.sm{font-size:11px}
+table.data th,table.data td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+table.data th{background:var(--bg-2);color:var(--text-dim);font-size:10px;letter-spacing:.5px;text-transform:uppercase;font-weight:500}
+table.data td.num{text-align:right;font-variant-numeric:tabular-nums}
+table.data td.dim{text-align:center;color:var(--text-dim)}
+
+/* ---- Modal ---- */
+.modal-bg{position:fixed;inset:0;background:rgba(5,8,13,.72);z-index:200;display:flex;align-items:center;justify-content:center;padding:24px}
+.modal{background:linear-gradient(180deg,var(--bg-1),#0c1017);border:1px solid var(--line-2);border-radius:14px;max-width:min(560px,95vw);max-height:90vh;overflow:auto;box-shadow:var(--shadow);width:100%}
+.modal header{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.modal header h3{font-family:var(--display);font-size:15px;flex:1}
+.modal .body{padding:18px}
+.modal .foot{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--bg-3);border:1px solid var(--line-2);padding:10px 18px;border-radius:10px;font-size:12px;z-index:300;box-shadow:var(--shadow);max-width:70vw;text-align:center}
+
+/* ===================== Planos / lámina ===================== */
+.planos-wrap{min-height:100%;padding:18px;display:flex;flex-direction:column;gap:12px}
+.planos-toolbar{display:flex;align-items:center;gap:10px}
+.ptitle{font-family:var(--display);font-size:14px}
+.sheet{background:#fff;color:#14202e;border-radius:6px;box-shadow:var(--shadow);width:min(1120px,100%);margin:0 auto;
+  display:grid;grid-template-columns:1fr 300px;grid-template-rows:1fr auto;gap:0;overflow:hidden;min-height:640px}
+.sheet-plan{border-right:1px solid #d5dde8;min-height:420px;padding:8px;background:#fff}
+.sheet-side{padding:14px;display:flex;flex-direction:column;gap:16px;background:#f7f9fc}
+.qbox h4{font-family:var(--display);font-size:12px;margin-bottom:6px;color:#2a3a4c}
+.sheet .data{font-size:11px}
+.sheet .data th{background:#eef2f7;color:#5a6b7d}
+.sheet .data th,.sheet .data td{border-color:#d5dde8;color:#22303f}
+.sheet .data td.dim{color:#8a99a8}
+.sheet .sw{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:6px}
+.titleblock{grid-column:1 / -1;border-top:2px solid #14202e;display:grid;grid-template-columns:220px 1fr;background:#fff}
+.tb-logo{display:flex;align-items:center;gap:10px;padding:12px 14px;border-right:1px solid #d5dde8;font-size:12px;color:#2a3a4c}
+.tb-logo .mark{width:30px;height:30px;border:2px solid #14202e;display:grid;place-items:center;font-weight:700;font-family:var(--display);transform:rotate(45deg)}
+.tb-logo .mark span{transform:rotate(-45deg);font-size:11px}
+.tb-logo .dim{color:#8a99a8}
+.tb-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.tb-f{border-left:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;padding:6px 9px;display:flex;flex-direction:column;gap:3px}
+.tb-f label{font-size:8px;letter-spacing:1px;text-transform:uppercase;color:#8a99a8}
+.tb-f input{border:0;font-family:var(--mono);font-size:12px;color:#14202e;background:transparent;padding:1px 0}
+.tb-f input:focus{outline:none;background:#fff7e6}
+
+@media print{
+  .topbar,.rail,.inspector,.stage-toolbar,.planos-toolbar,.ehint,.v3-axis{display:none !important}
+  #cad-app{position:static;display:block}
+  .stage-body{position:static}
+  .canvas-host.scroll{position:static;overflow:visible}
+  body{overflow:visible}
+  .sheet{box-shadow:none;width:100%}
+}
