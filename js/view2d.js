@@ -190,6 +190,7 @@ function onDown(e) {
   const w = toWorld(e);
   const tool = st.ectx.tool;
   if (tool !== 'select' && DEVICES[tool] && e.button === 0) {
+    st.ectx.beginAction && st.ectx.beginAction();
     addDevice(tool, w.x, w.y, st.ectx.activeLevelId, 0);
     st.ectx.onChange && st.ectx.onChange();
     renderDevices();
@@ -213,6 +214,7 @@ function onMove(e) {
   if (st.drag) {
     const w = toWorld(e);
     const dx = w.x - st.drag.ox, dy = w.y - st.drag.oy;
+    if (!st.drag.moved && (dx || dy)) { st.ectx.beginAction && st.ectx.beginAction(); st.drag.moved = true; }
     for (const it of st.drag.items) {
       if (it.el.x1 != null) { it.el.x1 = it.x1 + dx; it.el.y1 = it.y1 + dy; it.el.x2 = it.x2 + dx; it.el.y2 = it.y2 + dy; }
       else { it.el.x = it.x + dx; it.el.y = it.y + dy; }

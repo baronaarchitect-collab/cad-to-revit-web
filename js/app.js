@@ -10,6 +10,8 @@ import M, {
   detectDevices, modelPipes, connectEndpoints, rebuildFittings,
   makeGroup, ungroup, moveGroupToLevel, groupOf, deleteIds, elementsById,
   clearModel, systemName,
+  dxfBlockStats, placeDevicesFromMapping,
+  pushHistory, undo, redo, canUndo, canRedo,
 } from './model.js';
 import { parseDxf } from './dxf.js';
 import {
@@ -42,6 +44,7 @@ const ectx = {
   symScale: 1,
   onChange: () => { save(); refresh(); },
   onSel: () => buildInspector(),
+  beginAction: () => pushHistory(),   // snapshot antes de mover/colocar en el lienzo
 };
 
 let viewMode = '2d';
@@ -163,6 +166,7 @@ function buildRail() {
   rail.querySelectorAll('[data-lvedit]').forEach(b => b.addEventListener('click', () => editLevel(b.dataset.lvedit)));
   rail.querySelectorAll('[data-lvdel]').forEach(b => b.addEventListener('click', () => {
     confirmDialog('Eliminar nivel', 'Se eliminarán también los elementos modelados en ese nivel. ¿Continuar?', () => {
+      pushHistory();
       if (removeLevel(b.dataset.lvdel)) { ectx.activeLevelId = M.activeLevelId; cfg.levelId = M.activeLevelId; buildRail(); refreshViews(); }
       else toast('Debe existir al menos un nivel.');
     });
@@ -186,18 +190,22 @@ function buildToolbar() {
     </div>
     <div class="spacer"></div>
     <span class="lvchip">Nivel activo: <b>${activeLevel().name}</b></span>
+    <button class="btn sm" id="t-undo" title="Deshacer (Ctrl+Z)" ${canUndo() ? '' : 'disabled'}>↶ Deshacer</button>
+    <button class="btn sm" id="t-redo" title="Rehacer (Ctrl+Y)" ${canRedo() ? '' : 'disabled'}>↷ Rehacer</button>
     <button class="btn sm" id="t-fit">Encuadrar</button>
     <button class="btn sm" id="t-grid">Grid</button>
     <button class="btn sm" id="t-theme">${ectx.theme === 'dark' ? '☀ Fondo claro' : '🌙 Fondo oscuro'}</button>
     <button class="btn sm ghost" id="t-clear">Limpiar modelo</button>`;
   tb.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+  tb.querySelector('#t-undo').addEventListener('click', doUndo);
+  tb.querySelector('#t-redo').addEventListener('click', doRedo);
   tb.querySelector('#t-fit').addEventListener('click', () => { if (viewMode === '2d') planFit(); else if (viewMode === '3d') reframe3d(); });
   tb.querySelector('#t-grid').addEventListener('click', () => { ectx.gridOff = !ectx.gridOff; renderPlan(); });
   tb.querySelector('#t-theme').addEventListener('click', () => {
     ectx.theme = ectx.theme === 'dark' ? 'light' : 'dark';
     setPlanTheme(ectx.theme); setTheme3d(ectx.theme); buildToolbar();
   });
-  tb.querySelector('#t-clear').addEventListener('click', () => confirmDialog('Limpiar modelo', 'Elimina tubos, accesorios, dispositivos y grupos (mantiene el DXF y los niveles).', () => { clearModel(); ectx.sel.clear(); refresh(); }));
+  tb.querySelector('#t-clear').addEventListener('click', () => confirmDialog('Limpiar modelo', 'Elimina tubos, accesorios, dispositivos y grupos (mantiene el DXF y los niveles).', () => { pushHistory(); clearModel(); ectx.sel.clear(); refresh(); }));
 }
 
 function switchView(mode) {
@@ -259,13 +267,13 @@ function buildInspector() {
     </div>`;
 
   const bind = (id, fn) => { const el = box.querySelector('#' + id); if (el) el.addEventListener('click', fn); };
-  bind('i-rot', () => { rotateSelection(); save(); if (viewMode === '3d') render3d(); });
+  bind('i-rot', () => { pushHistory(); rotateSelection(); save(); if (viewMode === '3d') render3d(); });
   bind('i-del', doDelete);
   bind('i-group', doGroup);
   box.querySelectorAll('[data-grlv]').forEach(sel2 => sel2.addEventListener('change', () => {
-    moveGroupToLevel(sel2.dataset.grlv, sel2.value); refresh(); toast('Grupo movido de nivel.');
+    pushHistory(); moveGroupToLevel(sel2.dataset.grlv, sel2.value); refresh(); toast('Grupo movido de nivel.');
   }));
-  box.querySelectorAll('[data-grdel]').forEach(b => b.addEventListener('click', () => { ungroup(b.dataset.grdel); refresh(); }));
+  box.querySelectorAll('[data-grdel]').forEach(b => b.addEventListener('click', () => { pushHistory(); ungroup(b.dataset.grdel); refresh(); }));
 }
 
 /* ---------------- acciones del flujo ---------------- */
@@ -294,16 +302,45 @@ function onDxfFile(e) {
 
 function doDetect() {
   if (!M.dxf) return toast('Primero inserta un DXF.');
-  const r = detectDevices(ectx.activeLevelId);
-  if (!r.placed) { toast('No se detectaron bloques/puntos que coincidan con dispositivos conocidos. Puedes colocarlos manualmente.'); return; }
-  const detail = Object.entries(r.byType).map(([t, n]) => `${n}× ${deviceName(t)}`).join(' · ');
-  refresh();
-  toast(`Detectados y colocados ${r.placed} dispositivos a su altura predeterminada. ${detail}`);
+  const stats = dxfBlockStats();
+  if (!stats.length) {
+    // DXF sin bloques INSERT: fallback por capa/puntos
+    pushHistory();
+    const r = detectDevices(ectx.activeLevelId);
+    refresh();
+    return toast(r.placed ? `Colocados ${r.placed} dispositivos (por capa) en su punto exacto.` : 'El DXF no tiene bloques ni puntos reconocibles como dispositivos.');
+  }
+  const devOpts = Object.entries(DEVICES).map(([k, v]) => ({ k, name: v.name, hz: v.hz }));
+  const rows = stats.map(s => `<tr>
+      <td><b>${s.block}</b></td>
+      <td class="num">${s.count}</td>
+      <td><select data-map="${enc(s.block)}">
+        <option value="">— no colocar —</option>
+        ${devOpts.map(o => `<option value="${o.k}" ${s.guess === o.k ? 'selected' : ''}>${o.name} · ${o.hz.toFixed(2)} m</option>`).join('')}
+      </select></td></tr>`).join('');
+  const bg = modal('Detectar dispositivos · mapear bloques del DXF', `
+    <div class="dim sm" style="margin-bottom:12px;line-height:1.6">Método del skill <code>dxf-bloques-a-revit</code>: cada bloque del DXF se coloca como el dispositivo elegido, en su <b>punto y rotación exactos</b>, a la <b>altura</b> del dispositivo en el <b>nivel activo</b> (${activeLevel().name}). El nombre del bloque se guarda para caracterizar.</div>
+    <table class="data sm"><thead><tr><th>Bloque del DXF</th><th class="num"># inserciones</th><th>Colocar como…</th></tr></thead>
+      <tbody>${rows}</tbody></table>`,
+    { wide: true, footHtml: `<button class="btn ghost" data-x>Cancelar</button><button class="btn primary" data-ok>Colocar en su punto exacto</button>` });
+  bg.querySelector('[data-x]').addEventListener('click', () => bg.close());
+  bg.querySelector('[data-ok]').addEventListener('click', () => {
+    const mapping = {};
+    bg.querySelectorAll('[data-map]').forEach(sel => { if (sel.value) mapping[dec(sel.dataset.map)] = sel.value; });
+    bg.close();
+    if (!Object.keys(mapping).length) return toast('No elegiste ningún bloque para colocar.');
+    pushHistory();
+    const r = placeDevicesFromMapping(mapping, ectx.activeLevelId);
+    refresh();
+    const detail = Object.entries(r.byType).map(([t, n]) => `${n}× ${deviceName(t)}`).join(' · ');
+    toast(`Colocados ${r.placed} dispositivos en su punto exacto. ${detail}`);
+  });
 }
 
 function doModelPipes() {
   if (!M.dxf) return toast('Primero inserta un DXF.');
   if (!cfg.layers.size) return toast('Marca al menos una capa a modelar en la configuración.');
+  pushHistory();
   const r = modelPipes(cfg.layers, cfg.sys, cfg.pipeId, cfg.levelId, cfg.offset);
   refresh();
   const nf = M.fittings.length;
@@ -315,6 +352,7 @@ function doConnect() {
   if (!M.devices.length) return toast('No hay dispositivos. Detéctalos o colócalos primero.');
   // si hay tubos seleccionados, conecta solo esos; si no, todos
   const selPipes = elementsById([...ectx.sel]).filter(e => e.x1 != null && !e.vertical);
+  pushHistory();
   const r = connectEndpoints(selPipes.length ? selPipes : null);
   refresh();
   toast(r.made ? `Conectados ${r.made} extremos libres al dispositivo más cercano (bajante/subida vertical + codo).`
@@ -323,6 +361,7 @@ function doConnect() {
 
 function doGroup() {
   if (!ectx.sel.size) return;
+  pushHistory();
   const id = makeGroup([...ectx.sel], 'Grupo ' + (M.groups.length + 1));
   toast('Grupo creado. Cámbialo de nivel desde el panel “Grupos”.');
   refresh();
@@ -330,6 +369,7 @@ function doGroup() {
 
 function doDelete() {
   if (!ectx.sel.size) return;
+  pushHistory();
   deleteIds([...ectx.sel]);
   ectx.sel.clear();
   rebuildFittings(); save();
@@ -339,7 +379,17 @@ function doDelete() {
 function onKey(e) {
   if (e.key === 'Escape') { ectx.tool = 'select'; ectx.sel.clear(); buildRail(); renderPlan(); buildInspector(); }
   if ((e.key === 'Delete' || e.key === 'Backspace') && ectx.sel.size) { doDelete(); }
-  if (e.key === 'r' && ectx.sel.size) { rotateSelection(); save(); if (viewMode === '3d') render3d(); }
+  if (e.key === 'r' && ectx.sel.size) { pushHistory(); rotateSelection(); save(); if (viewMode === '3d') render3d(); }
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && (e.key === 'z' || e.key === 'Z') && !e.shiftKey) { e.preventDefault(); doUndo(); }
+  if (mod && ((e.key === 'z' || e.key === 'Z') && e.shiftKey || e.key === 'y' || e.key === 'Y')) { e.preventDefault(); doRedo(); }
+}
+
+function doUndo() { if (undo()) { afterHistory(); toast('Deshecho'); } else toast('Nada que deshacer'); }
+function doRedo() { if (redo()) { afterHistory(); toast('Rehecho'); } else toast('Nada que rehacer'); }
+function afterHistory() {
+  ectx.activeLevelId = M.activeLevelId; cfg.levelId = M.activeLevelId; ectx.sel.clear();
+  buildRail(); buildToolbar(); buildInspector(); refreshViews();
 }
 
 /* ---------------- niveles: editor ---------------- */
@@ -353,6 +403,7 @@ function editLevel(id) {
   bg.querySelector('[data-ok]').addEventListener('click', () => {
     const name = bg.querySelector('#lv-n').value.trim() || 'Nivel';
     const elev = +bg.querySelector('#lv-e').value || 0;
+    pushHistory();
     if (id) updateLevel(id, name, elev); else { const nid = addLevel(name, elev); ectx.activeLevelId = nid; M.activeLevelId = nid; cfg.levelId = nid; }
     bg.close(); buildRail(); refreshViews();
   });

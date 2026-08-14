@@ -147,6 +147,40 @@ export function detectDevices(levelId) {
   return { placed, byType };
 }
 
+/* Estadística de bloques del DXF: nombre, conteo y tipo sugerido.
+   Base del mapeo manual (método del skill dxf-bloques-a-revit). */
+export function dxfBlockStats() {
+  if (!M.dxf) return [];
+  const map = {};
+  for (const ins of M.dxf.inserts) {
+    const b = ins.block || '(sin nombre)';
+    if (!map[b]) map[b] = { block: b, count: 0, guess: guessDevice(ins.block) || guessDevice(ins.layer) || '' };
+    map[b].count++;
+  }
+  return Object.values(map).sort((a, b) => b.count - a.count);
+}
+
+/* Coloca dispositivos desde un mapeo bloque→tipo, en el PUNTO y ROTACIÓN
+   exactos de cada INSERT, a la altura del dispositivo. Guarda el nombre
+   del bloque para caracterizar (equivalente a "Comments" en Revit). */
+export function placeDevicesFromMapping(mapping, levelId) {
+  if (!M.dxf) return { placed: 0, byType: {} };
+  const lv = level(levelId || M.activeLevelId);
+  const byType = {}; let placed = 0; const seen = new Set();
+  for (const ins of M.dxf.inserts) {
+    const t = mapping[ins.block];
+    if (!t || !DEVICES[t]) continue;
+    const key = t + '|' + ins.x.toFixed(2) + '|' + ins.y.toFixed(2);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const def = DEVICES[t];
+    M.devices.push({ id: uid('d'), type: t, x: ins.x, y: ins.y, z: lv.elev + (def.hz || 0), levelId: lv.id, rot: ins.rot || 0, groupId: null, src: 'dxf', block: ins.block });
+    byType[t] = (byType[t] || 0) + 1; placed++;
+  }
+  save();
+  return { placed, byType };
+}
+
 /* ---------- modelado de tubería ---------- */
 export function modelPipes(layerSet, sys, pipeId, levelId, offsetM) {
   if (!M.dxf) return { count: 0 };
@@ -353,6 +387,27 @@ export function levelElements(levelId) {
     devices: M.devices.filter(d => d.levelId === levelId),
   };
 }
+
+/* ---------- historial (deshacer / rehacer) ---------- */
+let _undo = [], _redo = [];
+function snap() {
+  return JSON.stringify({
+    pipes: M.pipes, fittings: M.fittings, devices: M.devices, groups: M.groups,
+    levels: M.levels, activeLevelId: M.activeLevelId, titleblock: M.titleblock, seq: M.seq,
+  });
+}
+function restore(s) {
+  const o = JSON.parse(s);
+  M.pipes = o.pipes; M.fittings = o.fittings; M.devices = o.devices; M.groups = o.groups;
+  M.levels = o.levels; M.activeLevelId = o.activeLevelId; M.titleblock = o.titleblock; M.seq = o.seq;
+  save();
+}
+/* Llamar ANTES de cada acción que modifica el modelo. */
+export function pushHistory() { _undo.push(snap()); if (_undo.length > 80) _undo.shift(); _redo.length = 0; }
+export function undo() { if (!_undo.length) return false; _redo.push(snap()); restore(_undo.pop()); return true; }
+export function redo() { if (!_redo.length) return false; _undo.push(snap()); restore(_redo.pop()); return true; }
+export function canUndo() { return _undo.length > 0; }
+export function canRedo() { return _redo.length > 0; }
 
 export function clearModel() {
   M.pipes = []; M.fittings = []; M.devices = []; M.groups = [];
