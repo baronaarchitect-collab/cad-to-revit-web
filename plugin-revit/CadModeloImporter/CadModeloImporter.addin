@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>CAD a Modelo MEP - Importador</Name>
+    <Assembly>CadModeloImporter\CadModeloImporter.dll</Assembly>
+    <FullClassName>CadModeloImporter.App</FullClassName>
+    <ClientId>7e3b1c9a-4d52-4a6f-b8e1-2c9f5a3d64b0</ClientId>
+    <VendorId>LIFECITY</VendorId>
+    <VendorDescription>Life City BIM</VendorDescription>
+  </AddIn>
+</RevitAddIns>

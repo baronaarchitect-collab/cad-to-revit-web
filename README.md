@@ -56,6 +56,17 @@ Luego, en el panel derecho: **Agrupar** la selección y **cambiar el grupo de ni
 | `js/planos.js` | Lámina + rótulo editable + cantidades |
 | `js/app.js` | Shell e orquestación del flujo |
 
+## Exportar a Revit (elementos nativos)
+
+Botón **⬇ Exportar a Revit** (barra superior): descarga `TuProyecto.cadmodel.json`
+con toda la tubería y dispositivos **en metros**, recentrado al origen del modelo.
+
+El **plugin de Revit 2025/2026/2027** en [`plugin-revit/`](plugin-revit/) lee ese JSON y
+crea **tubería y accesorios NATIVOS** (`Pipe` + codos/tees/cruces reales), y coloca
+dispositivos como familias si existe una que coincida por nombre. Instalación con
+`plugin-revit/CadModeloImporter/installer/Instalar.bat` (compila con .NET 8 SDK e instala
+el add-in). Ver [`plugin-revit/README.md`](plugin-revit/README.md).
+
 ## Notas
 
 - **Unidades del DXF:** selecciónalas en *Configuración* (mm/cm/m/in/ft). Afectan las

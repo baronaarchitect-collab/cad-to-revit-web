@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Revit 2025/2026 corren sobre .NET 8 -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>CadModeloImporter</AssemblyName>
+    <RootNamespace>CadModeloImporter</RootNamespace>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Configuration Condition="'$(Configuration)'==''">Debug</Configuration>
+    <!-- Cambia a 2026.* para compilar contra la API de Revit 2026 -->
+    <RevitApiVersion Condition="'$(RevitApiVersion)'==''">2025.*</RevitApiVersion>
+  </PropertyGroup>
+
+  <!-- API de Revit vía NuGet (no se copia al output). Alternativa: <Reference> directo a
+       RevitAPI.dll / RevitAPIUI.dll de "C:\Program Files\Autodesk\Revit 2025" con <Private>false</Private>. -->
+  <ItemGroup>
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="$(RevitApiVersion)" />
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="$(RevitApiVersion)" />
+  </ItemGroup>
+
+  <!-- Copia el .addin + DLL a la carpeta de add-ins del usuario al compilar -->
+  <Target Name="DeployAddin" AfterTargets="Build">
+    <PropertyGroup>
+      <AddinsDir>$(AppData)\Autodesk\Revit\Addins\2025</AddinsDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(AddinsDir)\CadModeloImporter" />
+    <Copy SourceFiles="$(ProjectDir)CadModeloImporter.addin" DestinationFolder="$(AddinsDir)" ContinueOnError="true" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(AddinsDir)\CadModeloImporter" ContinueOnError="true" />
+  </Target>
+
+</Project>

@@ -21,6 +21,7 @@ import {
 import { mountPlan, renderPlan, planFit, rotateSelection, setPlanTheme, refreshDxf } from './view2d.js';
 import { mount3d, render3d, reframe3d, setTheme3d } from './view3d.js';
 import { renderPlanos } from './planos.js';
+import { downloadRevitJson } from './export.js';
 import { toast, modal, confirmDialog } from './ui.js';
 
 load();
@@ -195,6 +196,7 @@ function buildToolbar() {
     <button class="btn sm" id="t-fit">Encuadrar</button>
     <button class="btn sm" id="t-grid">Grid</button>
     <button class="btn sm" id="t-theme">${ectx.theme === 'dark' ? '☀ Fondo claro' : '🌙 Fondo oscuro'}</button>
+    <button class="btn sm primary" id="t-export">⬇ Exportar a Revit</button>
     <button class="btn sm ghost" id="t-clear">Limpiar modelo</button>`;
   tb.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
   tb.querySelector('#t-undo').addEventListener('click', doUndo);
@@ -204,6 +206,11 @@ function buildToolbar() {
   tb.querySelector('#t-theme').addEventListener('click', () => {
     ectx.theme = ectx.theme === 'dark' ? 'light' : 'dark';
     setPlanTheme(ectx.theme); setTheme3d(ectx.theme); buildToolbar();
+  });
+  tb.querySelector('#t-export').addEventListener('click', () => {
+    const r = downloadRevitJson();
+    if (!r.ok) return toast('No hay nada que exportar. Modela tubería o coloca dispositivos primero.');
+    toast(`Exportado ${r.pipes} tubos y ${r.devices} dispositivos a JSON. Ábrelo con el plugin de Revit (Life City BIM → Importar tubería).`);
   });
   tb.querySelector('#t-clear').addEventListener('click', () => confirmDialog('Limpiar modelo', 'Elimina tubos, accesorios, dispositivos y grupos (mantiene el DXF y los niveles).', () => { pushHistory(); clearModel(); ectx.sel.clear(); refresh(); }));
 }
