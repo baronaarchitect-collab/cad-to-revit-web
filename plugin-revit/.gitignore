@@ -1,0 +1,6 @@
+# Artefactos de compilación .NET
+**/bin/
+**/obj/
+# Payload y salida del instalador Inno Setup
+**/installer/payload/
+**/installer/Output/

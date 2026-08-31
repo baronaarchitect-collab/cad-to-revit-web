@@ -58,6 +58,22 @@ Compila en *Release* e instala el add-in en las carpetas de Revit detectadas
 - Instalar sin compilar (desde `installer\payload\` con la DLL + `.addin`):
   `Instalar.bat -NoBuild`
 
+## Instalador .exe (Inno Setup)
+
+Para distribuir un **instalador de un clic** (`CadModeloImporter_Setup.exe`):
+
+```bat
+CadModeloImporter\installer\Compilar-Instalador.bat
+```
+
+Ese script compila el plugin en *Release*, arma el `payload\` (DLL + `.addin`) y llama a
+**Inno Setup** (`ISCC.exe`) para generar `installer\Output\CadModeloImporter_Setup.exe`.
+Requiere el **.NET 8 SDK** e **[Inno Setup 6](https://jrsoftware.org/isdl.php)**.
+
+El `.exe` instala por usuario (sin admin) en las carpetas de **Revit 2025/2026/2027** que
+existan (si no hay ninguna, crea la de 2025), y queda registrado en *Agregar o quitar
+programas* para desinstalar. El script Inno es `installer\installer.iss`.
+
 ### Compilar a mano
 
 ```bash
